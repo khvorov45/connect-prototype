@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Festival Organizer Prototype</title>
+    <style>
+        :root {
+            --primary: #FF4A5A;
+            --bg: #F4F4F9;
+            --card-bg: #FFFFFF;
+            --text: #333333;
+            --border: #DDDDDD;
+            --secondary-text: #666666;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--text); padding: 20px; }
+
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        h1 { color: var(--primary); }
+
+        .tabs { display: flex; gap: 10px; }
+        .tab-btn { padding: 10px 20px; border: none; background: #ddd; cursor: pointer; border-radius: 5px; font-weight: bold; }
+        .tab-btn.active { background: var(--primary); color: white; }
+
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        /* Scoped Festival Calendar View */
+        .calendar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        .day-cell { background: var(--card-bg); border: 1px solid var(--border); padding: 15px; border-radius: 8px; cursor: pointer; min-height: 150px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .day-cell:hover { border-color: var(--primary); transform: translateY(-2px); transition: all 0.2s; }
+        .day-number { font-weight: bold; margin-bottom: 10px; color: #444; border-bottom: 2px solid var(--bg); padding-bottom: 5px; }
+        .day-events-container { display: flex; flex-direction: column; gap: 5px; }
+        .event-badge { background: var(--primary); color: white; padding: 6px 8px; border-radius: 4px; font-size: 0.85em; cursor: pointer; display: flex; flex-direction: column; line-height: 1.3; }
+        .event-badge span.time { font-size: 0.8em; opacity: 0.9; font-weight: bold; }
+
+        /* Poster View */
+        .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px; }
+        .poster-card { background: var(--card-bg); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .poster-img { width: 100%; height: 150px; background: #ddd; display: flex; align-items: center; justify-content: center; color: #888; }
+        .poster-content { padding: 15px; }
+        .poster-time { background: #f0f0f0; padding: 5px 8px; border-radius: 4px; font-size: 0.85em; display: inline-block; margin-bottom: 10px; font-weight: bold; color: var(--secondary-text); }
+
+        /* Brochure View */
+        .brochure-list { display: flex; flex-direction: column; gap: 10px; }
+        .brochure-item { background: var(--card-bg); padding: 15px; border-left: 5px solid var(--primary); border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .brochure-time-block { text-align: right; min-width: 150px; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 100; }
+        .modal { background: white; padding: 25px; border-radius: 8px; width: 450px; max-width: 90%; }
+        .modal label { font-weight: bold; font-size: 0.9em; margin-top: 10px; display: block; color: var(--secondary-text); }
+        .modal input, .modal textarea { width: 100%; margin-top: 5px; margin-bottom: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; }
+        .time-row { display: flex; gap: 15px; }
+        .time-row > div { flex: 1; }
+        .modal-actions { display: flex; justify-content: space-between; margin-top: 15px; }
+        button { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        .btn-save { background: var(--primary); color: white; }
+        .btn-cancel { background: #e0e0e0; color: #333; }
+        .btn-delete { background: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>FestivalHub Prototype</h1>
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('calendar')">Festival Timeline</button>
+            <button class="tab-btn" onclick="switchTab('poster')">Poster View</button>
+            <button class="tab-btn" onclick="switchTab('brochure')">Brochure View</button>
+            <button class="tab-btn btn-save" onclick="openModal()">+ Add Event</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Calendar View -->
+        <section id="calendar-view" class="view-section active">
+            <h2 style="margin-bottom: 15px;" id="calendar-title">Festival Schedule</h2>
+            <div class="calendar-grid" id="calendar-grid"></div>
+        </section>
+
+        <!-- Poster View -->
+        <section id="poster-view" class="view-section">
+            <div class="poster-grid" id="poster-grid"></div>
+        </section>
+
+        <!-- Brochure View -->
+        <section id="brochure-view" class="view-section">
+            <div class="brochure-list" id="brochure-list"></div>
+        </section>
+    </main>
+
+    <!-- Event Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <h2 id="modal-title" style="margin-bottom: 10px;">Add Event</h2>
+            <input type="hidden" id="event-id">
+
+            <label>Event Name</label>
+            <input type="text" id="event-title" placeholder="e.g., Main Stage Concert">
+
+            <label>Date</label>
+            <input type="date" id="event-date">
+
+            <div class="time-row">
+                <div>
+                    <label>Start Time</label>
+                    <input type="time" id="event-start">
+                </div>
+                <div>
+                    <label>End Time</label>
+                    <input type="time" id="event-end">
+                </div>
+            </div>
+
+            <label>Description</label>
+            <textarea id="event-desc" rows="3" placeholder="Event details..."></textarea>
+
+            <div class="modal-actions">
+                <button class="btn-delete" id="btn-delete" style="display:none;" onclick="deleteEvent()">Delete</button>
+                <div style="margin-left: auto; gap: 10px; display: flex;">
+                    <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+                    <button class="btn-save" onclick="saveEvent()">Save Event</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Festival Configuration ---
+        const festivalStart = "2026-10-23";
+        const festivalEnd = "2026-10-25";
+
+        // --- Mock Data ---
+        let events = [
+            { id: 1, title: "Opening Ceremony", date: "2026-10-23", startTime: "18:00", endTime: "20:00", desc: "Kickoff event with fireworks." },
+            { id: 2, title: "Indie Rock Stage", date: "2026-10-24", startTime: "12:00", endTime: "22:30", desc: "Local indie bands performing all day." },
+            { id: 3, title: "Food Truck Fiesta", date: "2026-10-25", startTime: "11:00", endTime: "16:00", desc: "Gourmet food trucks and craft beer." }
+        ];
+
+        // --- Helpers ---
+        function getDatesInRange(startDateStr, endDateStr) {
+            const dates = [];
+            let start = new Date(startDateStr);
+            const end = new Date(endDateStr);
+
+            while (start <= end) {
+                dates.push(start.toISOString().split('T')[0]);
+                start.setDate(start.getDate() + 1);
+            }
+            return dates;
+        }
+
+        // Converts "14:30" to "2:30 PM"
+        function formatTime(timeStr) {
+            if (!timeStr) return "";
+            const [hourStr, minute] = timeStr.split(':');
+            const hour = parseInt(hourStr, 10);
+            const suffix = hour >= 12 ? 'PM' : 'AM';
+            const displayHour = hour % 12 || 12;
+            return `${displayHour}:${minute} ${suffix}`;
+        }
+
+        // Master sorter: By Date, then by Start Time
+        function sortEvents(eventArray) {
+            return eventArray.sort((a, b) => {
+                const dateA = new Date(`${a.date}T${a.startTime || "00:00"}`);
+                const dateB = new Date(`${b.date}T${b.startTime || "00:00"}`);
+                return dateA - dateB;
+            });
+        }
+
+        // --- View Logic ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(tabId + '-view').classList.add('active');
+            event.currentTarget.classList.add('active');
+
+            renderViews();
+        }
+
+        function renderViews() {
+            document.getElementById('calendar-title').innerText = `Festival Schedule (${festivalStart} to ${festivalEnd})`;
+            renderCalendar();
+            renderPoster();
+            renderBrochure();
+        }
+
+        // --- Scoped Calendar Rendering ---
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const festivalDays = getDatesInRange(festivalStart, festivalEnd);
+
+            festivalDays.forEach(dateStr => {
+                const dateObj = new Date(dateStr + 'T00:00:00');
+                const weekday = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                const dayNum = dateObj.getDate();
+                const month = dateObj.toLocaleDateString('en-US', { month: 'short' });
+
+                // Filter and sort events for this specific day
+                const dayEvents = sortEvents(events.filter(e => e.date === dateStr));
+
+                let eventsHtml = dayEvents.map(e => `
+                    <div class="event-badge" onclick="editEvent(${e.id}, event)">
+                        <span class="time">${formatTime(e.startTime)} - ${formatTime(e.endTime)}</span>
+                        <span class="title">${e.title}</span>
+                    </div>
+                `).join('');
+
+                grid.innerHTML += `
+                    <div class="day-cell" onclick="openModal('${dateStr}')">
+                        <div class="day-number">${weekday} - ${month} ${dayNum}</div>
+                        <div class="day-events-container">${eventsHtml}</div>
+                    </div>
+                `;
+            });
+        }
+
+        // --- Poster Rendering ---
+        function renderPoster() {
+            const grid = document.getElementById('poster-grid');
+            grid.innerHTML = sortEvents([...events]).map(e => `
+                <div class="poster-card">
+                    <div class="poster-img">Image Placeholder</div>
+                    <div class="poster-content">
+                        <h3 style="margin-bottom: 10px;">${e.title}</h3>
+                        <div class="poster-time">
+                            🗓️ ${e.date} <br>
+                            ⏰ ${formatTime(e.startTime)} - ${formatTime(e.endTime)}
+                        </div>
+                        <p style="font-size: 0.9em; line-height: 1.4;">${e.desc}</p>
+                        <button style="margin-top: 15px; width: 100%; background: #eee; color: #333;" onclick="editEvent(${e.id})">Edit Details</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Brochure Rendering ---
+        function renderBrochure() {
+            const list = document.getElementById('brochure-list');
+            list.innerHTML = sortEvents([...events]).map(e => `
+                <div class="brochure-item">
+                    <div>
+                        <h3 style="color: var(--primary); margin-bottom: 5px;">${e.title}</h3>
+                        <p style="color: var(--secondary-text); font-size: 0.95em;">${e.desc}</p>
+                    </div>
+                    <div class="brochure-time-block">
+                        <p style="margin-bottom: 5px;"><strong>${e.date}</strong></p>
+                        <p style="font-size: 0.9em; color: var(--secondary-text);">${formatTime(e.startTime)} to ${formatTime(e.endTime)}</p>
+                        <button onclick="editEvent(${e.id})" style="margin-top: 10px; font-size: 0.8em; background: #eee; color: #333;">Edit</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- CRUD Logic ---
+        function openModal(dateStr = '') {
+            document.getElementById('modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = 'Add Event';
+            document.getElementById('event-id').value = '';
+            document.getElementById('event-title').value = '';
+            document.getElementById('event-date').value = dateStr;
+            document.getElementById('event-start').value = '';
+            document.getElementById('event-end').value = '';
+            document.getElementById('event-desc').value = '';
+            document.getElementById('btn-delete').style.display = 'none';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+        }
+
+        function isDateInFestivalRange(dateStr) {
+            return dateStr >= festivalStart && dateStr <= festivalEnd;
+        }
+
+        function saveEvent() {
+            const id = document.getElementById('event-id').value;
+            const title = document.getElementById('event-title').value;
+            const date = document.getElementById('event-date').value;
+            const startTime = document.getElementById('event-start').value;
+            const endTime = document.getElementById('event-end').value;
+            const desc = document.getElementById('event-desc').value;
+
+            if (!title || !date || !startTime || !endTime) return alert("Title, Date, and Times are all required!");
+            if (!isDateInFestivalRange(date)) return alert(`Error: Event date must be between ${festivalStart} and ${festivalEnd}`);
+
+            if (id) {
+                const index = events.findIndex(e => e.id == id);
+                events[index] = { id: parseInt(id), title, date, startTime, endTime, desc };
+            } else {
+                const newId = events.length > 0 ? Math.max(...events.map(e => e.id)) + 1 : 1;
+                events.push({ id: newId, title, date, startTime, endTime, desc });
+            }
+
+            closeModal();
+            renderViews();
+        }
+
+        function editEvent(id, eventObj) {
+            if (eventObj) eventObj.stopPropagation();
+            const e = events.find(ev => ev.id == id);
+
+            document.getElementById('modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = 'Edit Event';
+            document.getElementById('event-id').value = e.id;
+            document.getElementById('event-title').value = e.title;
+            document.getElementById('event-date').value = e.date;
+            document.getElementById('event-start').value = e.startTime;
+            document.getElementById('event-end').value = e.endTime;
+            document.getElementById('event-desc').value = e.desc;
+            document.getElementById('btn-delete').style.display = 'block';
+        }
+
+        function deleteEvent() {
+            const id = document.getElementById('event-id').value;
+            if (confirm("Are you sure you want to delete this event?")) {
+                events = events.filter(e => e.id != id);
+                closeModal();
+                renderViews();
+            }
+        }
+
+        // Initialize App
+        renderViews();
+    </script>
+</body>
+</html>
